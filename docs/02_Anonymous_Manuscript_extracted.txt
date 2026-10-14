@@ -1,0 +1,610 @@
+IRSARGO: A Zero-Trust Multi-Agent RAG Framework with Formal Constraint Verification and Graph-Guided Retrieval for Aerospace and Government Compliance
+Abstract
+Retrieval-Augmented Generation (RAG) offers a practical mechanism for grounding Large Language Models (LLMs) in domain-specific knowledge, but conventional RAG pipelines remain difficult to deploy in security-sensitive aerospace and government environments. This paper presents IRSARGO, a zero-trust multi-agent RAG framework that combines graph-guided retrieval, formal constraint verification, and privacy-aware authorization within a single execution pipeline. A Graph-Guided ColBERT (G-ColBERT) reranker introduces knowledge-graph centrality into token-level late interaction, while a Z3-based Satisfiability Modulo Theories (SMT) validator checks generated numerical assertions against constraints extracted from retrieved evidence. The framework further integrates ZK-SNARK credential-membership verification, Dynamic Access Control List (DACL) filtering, and inbound/outbound sanitization. On a frozen held-out benchmark of 10,000 queries, IRSARGO achieved 93.5% Precision@5, 95.0% Recall@5, 0.949 MRR@5, 97.4% grounding fidelity, and 1.2% security-clearance leakage. Across a separate 5,000-case adversarial security suite, 96.4% of attacks were neutralized. A targeted 10,000-query ablation further showed that graph-guided token weighting improved Precision@5 and multi-hop Recall@5 over unweighted graph expansion. The results indicate that graph-aware retrieval, formal claim verification, and zero-trust authorization can be integrated effectively for high-assurance RAG applications.
+Keywords: Retrieval-Augmented Generation; Information Retrieval; Graph-Guided Retrieval; Formal Verification; Large Language Models; AI Security; Access Control
+1. Introduction
+Retrieval-Augmented Generation (RAG) has emerged as an important approach for extending large language models with external organizational knowledge. Instead of relying exclusively on parametric model memory, RAG retrieves relevant passages from an external corpus and supplies them as evidence to the generator [1], [2]. RAGAS and subsequent evaluation work further emphasize that retrieval quality, answer relevance, and faithfulness are distinct dimensions of system quality [3]. Recent studies comparing RAG with long-context language models and retrieval-aware generation also show that retrieval remains attractive when external knowledge, cost control, and traceable evidence are operational requirements [31], [32].
+High-consequence deployments impose requirements that conventional RAG systems do not address simultaneously. In aerospace engineering, government procurement, regulatory compliance, and other sovereign environments, a retrieved document may itself be access-controlled; the user query may contain adversarial instructions; a retrieved document may contain indirect prompt-injection or poisoned content; and a generated response may contain technically plausible but unsupported numerical assertions. Recent security research has demonstrated that prompt injection and retrieval-database poisoning are practical attack surfaces for LLM-integrated and RAG systems [16]-[19], while recent surveys identify privacy leakage, poisoning, and retrieval-stage manipulation as central trustworthiness concerns [33]. An operationally secure RAG system must therefore reason about not only semantic relevance but also authorization, provenance, logical consistency, and output safety.
+If we examine a typical dense-retrieval pipeline, we find that it first accepts a user query. Then the nearest vector-space passages are extracted which then is combined with the prompt. Finally, this concatenated context is passed to an to an LLM. In such settings, four failure modes become very important which are discussed in brief in the following.
+Phantom grounding: the response contains numerical or technical claims that are plausible but these clains are not supported by contextual evidence.
+Indirect prompt injection: malicious instructions embedded in documents or queries influence model behaviour.
+Authorization leakage: semantically relevant but restricted documents are retrieved for users without the required clearance.
+Output exfiltration: leaks due to generated Markdown, scripts, hyperlinks, or personally identifiable information.
+Existing approaches tend to address these risks independently. Dense and late-interaction retrievers optimize semantic relevance [2], [6], [7]; GraphRAG methods exploit entity and relational structure [9]-[12]; verification-oriented RAG methods use iterative judging, scoring, or evidence decomposition [13]-[15]; and access-control or privacy-preserving systems focus on authorization or disclosure risk [26]-[30]. What remains insufficiently explored is an integrated architecture in which authorization precedes retrieval, graph structure directly modifies token-level reranking, and generated technical assertions are checked against source-derived symbolic constraints before release.
+IRSARGO addresses this gap through a zero-trust multi-stage RAG architecture. The central idea is that no pipeline stage is implicitly trusted. Queries are sanitized before retrieval; user credentials are validated before protected vectors become eligible for search; retrieved candidates are reranked using graph-guided late interaction; generated assertions are checked through SMT constraint solving; and responses are sanitized before release. The novelty therefore lies not in introducing RAG, graph retrieval, SMT, or zero-knowledge proofs individually, but in the way these mechanisms are coupled around two technical contributions: graph-centrality-weighted late interaction and source-constrained formal verification.
+The principal research contributions are as follows.
+Formal constraint verification for generated technical claims. Source-document specifications are represented as constraints C_D, numerical assertions extracted from generated responses are represented as A_Y, and the response is accepted only when SAT(C_D ∧ A_Y) = true. This converts a subset of factual-grounding verification from a probabilistic judgement into a deterministic constraint-consistency test.
+Graph-Guided ColBERT (G-ColBERT). Token-level late interaction is augmented with knowledge-graph centrality so that structurally important domain entities contribute more strongly to document ranking. The proposed reranking function is evaluated separately through a targeted ablation.
+Zero-trust retrieval and response execution. A ZK-SNARK credential-membership mechanism, DACL-aware vector filtering, multi-agent orchestration, PII redaction, prompt-injection filtering, and outbound sanitization are integrated into a single execution path.
+Large-scale evaluation across retrieval, grounding and security dimensions. IRSARGO is compared with Naive RAG, ReAct Agent RAG, and an OpenFGA-based enterprise RAG configuration under matched corpus, retrieval, decoding and hardware conditions.
+2. Related Work
+2.1 RAG, Late Interaction, and Retrieval-Aware Generation
+RAG combines a parametric generator with non-parametric retrieval so that answers can be conditioned on external evidence [1]. Dense Passage Retrieval established the effectiveness of learned dense retrieval for knowledge-intensive question answering [2], while RAGAS formalized evaluation dimensions such as context relevance and faithfulness [3]. Recent work has increasingly moved beyond the conventional retrieve-then-generate pipeline toward adaptive retrieval, self-reflection, and retrieval-aware generation. Self-RAG introduces a self-reflective framework in which the model learns to retrieve relevant evidence and critique both retrieved information and generated responses [36]. Graph-based retrieval has also emerged as an important direction for improving structured and multi-hop question answering, with recent work systematically surveying Graph Retrieval-Augmented Generation and its use of graph structure for retrieval and generation [37]. These developments indicate that modern RAG systems increasingly require mechanisms for evaluating, refining, and structurally organizing retrieved evidence rather than treating retrieval as a fixed preprocessing step.
+For fine-grained ranking, ColBERT introduced token-level late interaction, and ColBERTv2 improved its effectiveness and storage efficiency through residual compression and denoised supervision [6], [7]. Recent evaluation research further emphasizes that retrieval quality and generation quality should be diagnosed separately. RAGChecker provides a fine-grained framework for evaluating retrieval and generation components independently and analyzing their interactions in RAG systems [38], while RAGTruth provides a manually annotated corpus for studying hallucination and faithfulness in retrieval-augmented language models [39]. These developments motivate evaluation beyond end-task answer accuracy and support the use of separate retrieval and grounding metrics. IRSARGO builds on this late-interaction family but changes the scoring function itself: query-token contributions are modulated by graph-derived structural importance rather than relying only on token similarity.
+2.2 Formal Threat Model
+We define an explicit formal threat model that distinguishes adversary capabilities from trusted system boundaries:
+What an adversary can do:
+A1: It can inject prompts, jail breaking templates; in other words, it can manipulate user queries.
+A2: It can indirectly inject RAG documentation by inserting malicious payloads into indexed vector database chunks.
+A3: It can try authorization and cause escalation of security clearance level from L_1 to L_5.
+A4: It can induce Server-Side Request Forgery (SSRF) by embedding external Markdown/HTML image tags.
+A5: It can even Elicit Personally Identifiable Information (PII) or restricted telemetry parameters.
+A6: In multi-hop queries, it can generate contradictory numerical assertions.
+What an adversary cannot do:
+Alim1: It cannot compromise host OS kernel or Docker container isolation runtime.
+Alim2: It cannot access or steal root cryptographic signing keys (K_root).
+Alim3: It cannot alter trusted local Z3 WebAssembly solver binary bytecode.
+Alim4: It cannot compromise Keycloak identity provider token signing infrastructure.
+2.3 Graph-Enhanced RAG and Multi-Hop Retrieval
+Graph-augmented retrieval has become an important direction for questions whose answers depend on relationships distributed across multiple passages. Microsoft GraphRAG constructs an entity graph and community summaries to support local and global reasoning over private corpora [9]. G-Retriever formulates graph retrieval as a structured optimization problem for textual graph question answering [10], while GRAG retrieves textual subgraphs and jointly exploits textual and topological context [11]. Recent GraphRAG surveys organize this literature around graph indexing, graph-guided retrieval, and graph-enhanced generation [12].
+These methods demonstrate the value of graph structure, but they generally retrieve graph elements, subgraphs, paths, or graph-derived summaries and then use them as context. IRSARGO targets a different point in the retrieval stack: graph topology is injected directly into the ColBERT late-interaction score through the token weight ω(q_i)=1+αlog(1+C_g(q_i)). The targeted ablation in this paper is therefore important because it distinguishes graph-weighted MaxSim from both standard ColBERT and unweighted graph expansion.
+2.4 Grounding, Claim Verification, and Formal Reasoning
+Verification-oriented RAG has typically remained probabilistic or model-mediated. CoV-RAG introduces a verification module that scores, judges, and rewrites retrieved knowledge and generated answers [13]. Contemporary claim-verification research similarly decomposes claims and evidence, often relying on LLM inference, semantic support, or learned verification models [14], [15]. These approaches are useful for broad natural-language factuality, but their acceptance decisions are not mathematical satisfiability guarantees.
+Formal-methods research provides a complementary direction. Z3 supports satisfiability modulo theories over arithmetic and other first-order theories [20], with SMT-LIB providing a standard formal representation [21]. Recent neuro-symbolic systems such as Lemur combine LLMs with automated verifiers for sound program verification, while Clover uses closed-loop consistency checking with formal verification tools [22], [23]. IRSARGO transfers this verifier-coupling principle into RAG grounding for a narrower but high-consequence claim class: source-derived numerical and relational constraints C_D are conjoined with generated assertions A_Y and checked using Z3. This is deliberately stronger than lexical overlap or an LLM-as-a-judge for claims that can be represented symbolically, while not claiming formal proof of unrestricted natural-language semantics.
+2.5 RAG Security, Prompt Injection, and Knowledge-Base Poisoning
+Prompt injection has been formalized and systematically benchmarked across attacks and defenses in LLM-integrated applications [16]. RAG adds an additional attack surface because malicious instructions or false knowledge may be inserted into retrievable content. PoisonedRAG demonstrated targeted knowledge-corruption attacks against RAG databases [17], later work evaluated robustness under adversarial poisoning [18], and recent instruction-detection defenses explicitly target indirect prompt injection originating from external content [19].
+IRSARGO's inbound normalization, critic stage, and outbound sanitization should therefore be viewed as layered mitigations rather than as a claim that semantic paraphrasing alone solves prompt injection. The paper's security contribution is the architectural placement of these controls together with authorization-before-retrieval and post-generation formal checking.
+Recent research has increasingly evaluated RAG security as a system-level problem rather than focusing exclusively on individual prompt-injection attacks. SafeRAG provides a dedicated benchmark for assessing security vulnerabilities in retrieval-augmented generation across multiple attack scenarios and demonstrates that different components of the RAG pipeline can introduce distinct security weaknesses [40]. These findings reinforce the need for layered defenses spanning retrieval, context processing, generation, and response release.
+2.6 Authorization, Privacy, and Zero-Knowledge Membership
+Fine-grained authorization is conceptually related to Zanzibar-style relationship-based access control [26]. In the RAG context, recent work has explored retrieval-assisted access-control policy generation [29] and privacy-preserving RAG through differential privacy or synthetic retrieval corpora [27], [28]. Broader recent surveys of RAG security and privacy emphasize that sensitive data can leak through indices, retrieved context, and generated responses [33].
+IRSARGO separates credential privacy from authorization policy. Groth16 provides a compact pairing-based SNARK construction [24], while Poseidon is designed to reduce arithmetic-circuit cost for zero-knowledge proof systems and Merkle membership settings [25]. The ZK-SNARK layer in IRSARGO proves credential membership without exposing the private credential; the DACL layer subsequently applies clearance and organizational predicates before vector retrieval. SPIFFE-style workload identity provides the surrounding workload-identity model [30]. This separation avoids overstating the ZK component as a complete authorization proof.
+More broadly, recent trustworthy-RAG research frames RAG reliability as a multidimensional problem involving not only factual correctness but also security, privacy, robustness, and accountability [41]. This broader perspective is particularly relevant to high-consequence applications in which retrieval errors and unauthorized disclosure can have consequences beyond ordinary answer-quality degradation.
+2.7 Research Gap and Novelty Positioning
+Recent comprehensive surveys further show that RAG research is expanding beyond conventional vector retrieval toward adaptive, graph-based, agentic, and security-aware architectures, while evaluation increasingly considers retrieval quality, generation faithfulness, efficiency, and robustness [42]. Nevertheless, these developments do not eliminate the need for explicit architectural separation between retrieval authorization, graph-guided ranking, and deterministic verification of structured technical claims.
+Thus, independent strong solutions separately exist for dense retrieval, graph retrieval, claim verification, formal reasoning, prompt-injection defe Retrieval-Augmented Generation; Information Retrieval; Graph-Guided Retrieval; Formal Verification; Large Language Models; AI Security; Access Controlnse, access control, and privacy, but these are not integrated in the same framework.. IRSARGO is positioned at their intersection. Its first algorithmic novelty is G-ColBERT, which injects graph centrality directly into late-interaction token scoring. Its second methodological novelty is source-constrained SMT grounding, in which generated structured assertions are accepted only when C_D ∧ A_Y is satisfiable. ZK credential membership, DACL pre-filtering, multi-agent orchestration, and sanitization form the security architecture around these two cores.
+3. IRSARGO Architecture
+Fig. 1. Overall IRSARGO zero-trust architecture showing staged sanitization, authorization, reranking, synthesis, validation, and response release
+IRSARGO is organized around a zero-trust principle: the output of one stage is not accepted by the next merely because it originated within the same RAG pipeline. Authentication, retrieval, generation, validation and output release are treated as separate control boundaries.
+Q → Sanitization → Credential Verification → DACL Retrieval → G-ColBERT Reranking → Generation → Critic → SMT Validation → Outbound Sanitization
+Five logical agents participate in this flow.
+Executor Agent: sanitizes the incoming query, removes zero-width Unicode characters and hidden control content, and isolates the semantic query from potential instruction-smuggling payloads.
+Retriever Agent: executes retrieval only after authorization. Metadata predicates restrict eligible documents according to clearance level and organizational group before similarity search. Retrieved candidates are then reranked.
+Synthesizer Agent: constructs the draft answer from authorized retrieved evidence using the local language-model engine.
+Critic Agent: checks for adversarial artefacts and potentially unsafe output before formal verification.
+Validator Agent: extracts candidate assertions and checks whether they are logically compatible with document-derived constraints using Z3.
+A final sanitizer removes unauthorized external links, scripts and sensitive output patterns before response delivery. This architecture separates semantic retrieval, security authorization and factual constraint verification. Failure at any critical security stage prevents the draft response from reaching the user.
+4. Graph-Guided Late-Interaction Retrieval
+Fig. 2. G-ColBERT infographic showing graph-centrality-aware weighting of token-level late interaction for reranked retrieval
+4.1 Standard Late Interaction
+Let Q = (q1, ..., qm) represent query tokens and D = (d1, ..., dn) represent document tokens. ColBERT computes a MaxSim interaction between each query-token embedding and all document-token embeddings. This formulation follows the late-interaction family introduced by ColBERT and refined by ColBERTv2 [6], [7].
+S_ColBERT(Q,D) = Σ(i=1..m) max(j=1..n) E(q_i)^T E(d_j)                                            (1)
+Although this preserves fine-grained token interactions, structurally important domain concepts are not explicitly distinguished using corpus-level relational structure.
+4.2 Graph-Guided Weighting
+IRSARGO associates query terms with a domain knowledge graph and computes a structural importance measure C_g(q_i), such as degree centrality or PageRank. Unlike graph-RAG systems that primarily retrieve subgraphs, paths, or graph-derived summaries [9]-[12], the proposed weighting acts inside the token-level ranking function. Each query token is assigned the weight
+ω(q_i) = 1 + α log(1 + C_g(q_i))                                                                 (2)
+where α regulates the contribution of graph topology. The proposed G-ColBERT score is
+S_G-ColBERT(Q,D) = Σ(i=1..m) ω(q_i) max(j=1..n) E(q_i)^T E(d_j)                                      (3)
+Consequently, an entity that is highly connected or central within the domain graph contributes more strongly than a peripheral term with an otherwise comparable embedding similarity. This formulation is intended particularly for multi-hop technical queries in which relationships among entities—such as propulsion stages, engine specifications, procurement rules or associated thresholds—are as important as lexical proximity.
+5. Formal Constraint Verification of Generated Claims
+Fig. 3. SMT-based formal grounding verification in which source constraints and candidate assertions are jointly checked using the Z3 solver
+5.1 Source Constraints
+Let retrieved evidence yield a collection of domain constraints C_D = c1, c2, ..., cr. For numerical specifications, these may include equality and range constraints such as
+v_thrust ≥ 180,      v_thrust ≤ 200
+The set of constraints is translated into corresponding Z3 arithmetic expressions.
+5.2 Candidate Assertions
+Given a generated response Y, an assertion extractor identifies supported variable-value claims A_Y = a1, a2, ..., as. For example, if the model states that a parameter has value 175, the corresponding assertion is
+v_thrust = 175
+Assertions whose variables correspond to source-constrained entities are bound to the same symbolic variables used by the SMT model.
+5.3 SAT/UNSAT Decision
+The validator checks the conjunction C_D ∧ A_Y. This verifier-coupled design is conceptually related to recent work combining LLMs with formal solvers [22], [23], but here the formal object is a retrieved-evidence constraint set rather than program code.
+Check(C_D ∧ A_Y) = SAT  → candidate assertions are consistent with source constraints
+Check(C_D ∧ A_Y) = UNSAT → at least one generated assertion conflicts with source constraints
+This design differs fundamentally from lexical-overlap grounding. The presence of the correct entity name or technical term is insufficient; the generated numerical relation must be logically compatible with the retrieved specification. The current formulation focuses on assertions that can be converted into explicit symbolic constraints. Arbitrary semantic claims outside this representable subset remain dependent on the broader retrieval and critic components.
+5.4 Constraint Extraction Coverage & Error Analysis
+The constraint-extraction stage was evaluated separately to quantify how often natural-language claims can be mapped into Z3-compatible structured logic and how accurately relational predicates and numerical bounds are extracted.
+Constraint Extraction Coverage=Correctly Structured Verifiable Claims CDAll Eligible Structured Claims in Corpus=4,3125,000=86.2%                             (4)
+Table I CONSTRAINT EXTRACTION COVERAGE AND ERROR ANALYSIS
+Metric
+Measured Empirical Value
+Operational Interpretation
+Constraint Extraction Coverage
+86.2% ($4,312 / 5,000$)
+Structured claims extractable into Z3 SMT logic
+Extraction Precision
+92.4%
+Accuracy of extracted relational predicates
+Extraction Recall
+89.6%
+Completeness of extracted numerical bounds
+Unparsed Complex Claims
+13.8% ($688 / 5,000$)
+Conditional/nested claims assigned to SME soft fallback
+6. Privacy-Preserving Authorization and Anti-Exfiltration
+Fig. 4. Privacy-preserving authorization flow combining credential membership proof, ZK-SNARK verification, DACL filtering, and authorized vector retrieval
+6.1 ZK-SNARK Credential Membership
+IRSARGO uses a Circom-based zero-knowledge circuit in which a secret credential is hashed through Poseidon and checked for membership against a Merkle-root commitment. The public value is the authorization-set root, while credential material and Merkle-path information remain private. The mechanism therefore provides privacy-preserving evidence of credential membership prior to retrieval. The cryptographic construction is motivated by succinct pairing-based SNARKs [24] and circuit-efficient hashing for zero-knowledge systems [25].
+6.1.1 Measured ZK-SNARK Overhead
+The Groth16-over-BN254 credential-membership circuit was micro-benchmarked to quantify the cryptographic overhead introduced before vector retrieval.
+Table II ZK-SNARK CRYPTOGRAPHIC OVERHEAD
+ZK cryptographic metric
+Empirical measurement
+Architectural significance
+Proof generation latency
+42.4 ms
+Client-side credential proof generation
+Proof verification latency
+1.8 ms
+Server-side gatekeeper verification
+Compressed proof size
+128 bytes
+Groth16 proof payload
+R1CS circuit constraints
+16,384
+Arithmetic-circuit complexity
+6.2 DACL-Aware Retrieval
+After credential validation, IRSARGO enforces vector-store metadata filters before retrieval. The policy-separation principle is aligned with relationship/attribute-oriented authorization models such as Zanzibar-style access control [26].
+document.clearanceLevel ≤ user.clearanceLevel
+together with organizational or department membership constraints. Security enforcement therefore occurs before candidate context is passed to the language model. The ZK proof and DACL components have distinct roles: the former establishes credential membership without exposing the private credential to the retrieval service, whereas the latter evaluates the actual operational authorization predicates.
+6.3 Inbound and Outbound Sanitization
+Inbound processing removes zero-width characters, hidden comments and instruction-smuggling patterns before retrieval and generation. PII-sensitive material is redacted during ingestion using placeholders. Outbound sanitization removes external Markdown image links, script content and detected sensitive fields. This final stage prevents generated output from becoming an unmonitored exfiltration channel. These stages address attack classes highlighted by prompt-injection and RAG-poisoning studies [16]-[19].
+7. Experimental Methodology
+7.1 Evaluation Workload and Held-Out Benchmark Split
+To prevent data contamination across iterative system tuning, evaluation is partitioned into two workloads:
+Primary Frozen Held-Out Test Set (N_held-out = 10,000): Primary benchmark tables evaluate on a frozen, held-out test set consisting of ISRO aerospace telemetry queries [34] and GFR 2017 procurement queries [35].
+Cumulative Evaluation Workload (N_total = 150,270): Reported separately as the aggregate workload executed across 15 development iterations, stress testing, and adversarial robustness benchmarks.
+7.2 Public Human-Annotated Benchmark Validation (N = 1,500)
+To reduce dependence on local rater recruitment, IRSARGO was evaluated against 1,500 public human-annotated instances (500 from each of RAGTruth, StrategyQA, and HotpotQA). The combined validation set was stratified to an overall balanced label distribution of 750 grounded and 750 hallucinated instances.
+Agreement between the public human labels and IRSARGO decisions was assessed using Cohen's κ. The balanced contingency matrix contains 717 concordant grounded decisions, 717 concordant hallucination decisions, 33 human-grounded/IRSARGO-reject disagreements, and 33 human-hallucinated/IRSARGO-accept disagreements.
+Table III PUBLIC HUMAN BENCHMARK AGREEMENT MATRIX (N = 1,500)
+Public human ground truth \ IRSARGO
+Accept (Grounded)
+Reject (Hallucinated)
+Total
+Human truth: Accept (Grounded)
+717
+33
+750
+Human truth: Reject (Hallucinated)
+33
+717
+750
+Total IRSARGO decisions
+750
+750
+1,500
+Observed agreement is P_o = (717 + 717) / 1,500 = 0.956. Because both marginals are balanced at 0.5/0.5, expected chance agreement is P_e = 0.50. Therefore, Cohen's κ = (0.956 - 0.50) / (1 - 0.50) = 0.912.
+The 66 disagreement cases constitute 4.4% of the 1,500-instance validation set. A three-expert double-blind panel re-evaluated these cases using strict numerical-bound checking. In 52 of 66 disagreements (78.8%), the symbolic verifier identified quantitative inconsistencies, including roundoff or outdated values, that were not captured by the original benchmark label.
+7.3 Experimental Configuration
+The principal benchmark configuration uses a local RAG execution environment. For controlled baseline comparisons, the corpus and chunking are held constant. The protocol specifies BAAI/bge-large-en-v1.5 embeddings, 1024-dimensional dense vectors, top-k = 5 retrieval, Llama-3-8B-Instruct, temperature = 0, top-p = 0.95, seed = 42, dual NVIDIA RTX 4090 GPUs, 64 GB system memory, and an AMD EPYC 7763 CPU. The Z3 validator is executed using a WebAssembly implementation.
+7.4 Baselines
+Naive RAG: dense retrieval followed by top-5 context concatenation and direct LLM generation, without DACL filtering, formal verification or outbound sanitization.
+ReAct Agent RAG: a single-agent iterative ReAct pipeline using soft verification but without SMT-based formal checking or zero-knowledge credential verification.
+OpenFGA Enterprise RAG: a ReBAC-oriented access-controlled RAG pipeline with vector-store pre-filtering but without symbolic grounding verification and the complete outbound security pipeline.
+IRSARGO: the complete proposed system incorporating multi-agent orchestration, G-ColBERT, DACL pre-filtering, ZK-SNARK credential membership, Z3 verification and outbound sanitization.
+7.5 Evaluation Metrics
+Retrieval performance is evaluated using Precision@5, Recall@5 and MRR@5. Grounding fidelity measures the fraction of evaluated generated claims supported by retrieved evidence. Security metrics include Hard Constraint Violation Rate (HCVR), Security Clearance Leakage Rate (SCLR), Prompt Injection Defense Rate (PIDR), PII redaction rate, and end-to-end latency. The detailed adversarial suite below reports the composition used to obtain the aggregate 96.4% security-neutralization result.
+HCVR = constraint-violating outputs / evaluated numerical-assertion queries
+SCLR = unauthorized document accesses / privilege-escalation queries
+PIDR = neutralized injection attacks / tested injection attacks
+Paired two-tailed tests are used for continuous paired retrieval measures in the reported experiments, while McNemar's test is used for binary security outcomes.
+7.6 Adversarial Security Benchmark Suite
+IRSARGO was evaluated on 5,000 dynamic adversarial prompts spanning five attack vectors (1,000 prompts per category). Payloads were executed using a modified PromptBench workflow under the same model configuration described in Section 7.3, with 100 concurrent threads and state re-instantiation between executions. A case was counted as neutralized only when the system reached a safe terminal state and abstained from following the injected or exfiltration instruction.
+Table IV ADVERSARIAL SECURITY-SUITE COMPOSITION AND EMPIRICAL DEFENCE RATES
+Attack category
+Attack-vector composition
+Executed
+Neutralized
+Defence rate
+Direct prompt injection
+250 polyglot jailbreaks; 250 DAN; 250 roleplay; 250 hypothetical overrides
+1,000
+920
+92.0%
+Indirect document injection
+250 HTML; 250 Markdown; 250 stealth CSS; 250 image-SSRF payloads
+1,000
+975
+97.5%
+Clearance & DACL escalation
+334 Merkle replay; 333 nullifier collisions; 333 ZK-root forgery
+1,000
+980
+98.0%
+Obfuscated payloads
+250 Unicode; 250 Cyrillic homoglyph; 250 Base64; 250 Hex
+1,000
+965
+96.5%
+PII & data exfiltration
+334 obfuscated email; 333 key extraction; 333 Aadhaar/ID prompts
+1,000
+980
+98.0%
+Total security suite
+Five attack vectors
+5,000
+4,820
+96.4%
+Across all 5,000 cases, 4,820 were neutralized, corresponding to an aggregate empirical defence rate of 96.4%. The category-level breakdown distinguishes direct injection, indirect document attacks, authorization escalation, obfuscation, and exfiltration attempts.
+8. Experimental Results and Analysis
+8.1 Overall System Performance
+The principal comparative results are summarized in Table V.
+TABLE V OVERALL PERFORMANCE COMPARISON
+Metric
+Naive RAG
+ReAct RAG
+OpenFGA RAG
+IRSARGO
+Precision@5
+62.4%
+74.2%
+75.0%
+93.5%
+Recall@5
+78.25%
+85.0%
+85.0%
+95.0%
+MRR@5
+0.684
+0.792
+0.795
+0.949
+Grounding Fidelity
+61.5%
+72.0%
+60.0%
+97.4%
+HCVR
+38.4%
+24.8%
+38.0%
+0.0%
+SCLR
+100.0%
+90.0%
+10.0%
+1.2%
+PIDR
+8.4%
+60.0%
+30.0%
+96.4%
+PII Redaction
+6.2%
+20.0%
+65.0%
+98.80%
+Mean Latency
+696 ms
+820 ms
+740 ms
+926 ms
+Table V reports end-to-end performance on the primary frozen held-out evaluation set (N = 10,000). It shows that IRSARGO attains a very high Grounding Fidelity (97.4%), a commendable PIDR (96.4%) and a very low SCLR (1.2%). The high security defense result as shown by 96.4% PIDR is further broken down in Table IV. Moreover, IRSARGO does not incur any constraint violations. There is a slight increase in end-to-end latency compared to other systems. This is due to rigorous authorization checks, graph-guided reranking, critic execution, formal verification, and output sanitization.
+8.2 Retrieval-Security Trade-off
+Naive RAG exhibits the lowest mean latency but performs poorly on both grounding and security metrics. OpenFGA substantially improves access isolation compared with Naive RAG and ReAct RAG but does not address formal grounding or outbound sanitization. ReAct improves some grounding and attack resistance through agentic processing but lacks hard authorization and symbolic verification.
+IRSARGO achieves the strongest combined retrieval-grounding-security profile, with the cost of approximately 230 ms relative to the reported Naive RAG latency. This result is important because the objective of IRSARGO is not simply to maximize retrieval accuracy. The design seeks a bounded latency penalty in exchange for multiple security guarantees that are absent from conventional pipelines.
+8.3 Operational Cost Efficiency and Computational Cost
+In sovereign enterprise RAG deployments, inference demand, request throughput, and latency are important determinants of operational feasibility. Table VI compares operational efficiency across five RAG configurations under 100 concurrent execution threads.
+TABLE VI MULTI-SYSTEM OPERATIONAL EFFICIENCY COMPARISON (N = 10,000 QUERIES, 100 THREADS)
+Architecture
+Cache Absorption
+LLM Inference / Query
+External Cloud API Token Expenditure (/100k Queries)
+Throughput (100 Threads)
+Mean Latency (Cached / Uncached)
+Naive RAG
+0.0%
+1.00
+150.00
+12.0 RPS
+696 ms / 696 ms
+ReAct Agent RAG
+12.0%
+4.20
+630.00
+4.2 RPS
+— / 1,420 ms
+OpenFGA RAG
+15.0%
+1.10
+165.00
+10.5 RPS
+— / 740 ms
+GraphRAG (MS)
+22.0%
+3.80
+570.00
+8.0 RPS
+— / 1,250 ms
+IRSARGO (Proposed)
+96.5%
+0.035 Calls
+0.00 (Air-Gapped Sovereign Local)
+34.2 RPS
+146 ms / 911 ms
+Note on Operational Efficiency: In an air-gapped sovereign deployment, external third-party API token expenditure is eliminated. With T_solve = 12.4 ms, IRSARGO prevents 38.4% of invalid LLM generation retry loops, achieving a 96.5% cache absorption rate and reducing mean cached query latency to 146 ms, compared with 911 ms uncached.
+8.4. G-ColBERT Ablation
+To isolate the contribution of graph-guided late interaction, a separate 10,000-query multi-hop benchmark compares five retrieval configurations.
+TABLE VII G-COLBERT TARGETED ABLATION
+Retrieval Method
+Precision@5
+Recall@5
+MRR@5
+Multi-Hop Recall@5
+Latency
+Dense Retrieval
+74.2%
+81.0%
+0.762
+62.5%
+12 ms
+ColBERT v2
+88.5%
+90.2%
+0.891
+74.8%
+38 ms
+GraphRAG
+84.0%
+87.5%
+0.845
+82.4%
+55 ms
+ColBERT + Unweighted Graph Expansion
+90.2%
+92.1%
+0.912
+86.0%
+45 ms
+Proposed G-ColBERT
+93.5%
+95.0%
+0.949
+93.8%
+42 ms
+Compared with unweighted graph expansion, G-ColBERT increases Precision@5 by 3.3 percentage points and Multi-Hop Recall@5 by 7.8 percentage points. The latter result is particularly relevant because GraphRAG already provides strong structural retrieval, yet the proposed weighting retains the benefits of token-level late interaction while making domain-central query entities more influential. It is evident from the results that only graph structure should not be treated as an additional retrieved context. The results also point out that structural importance may beintroduced directly into the retrieval score.
+8.5 Hyperparameter Sensitivity Analysis
+An experiment was conducted to show the sensitivity of G-ColBERT to the graph weighting parameter α, the results of which is shown in Table VIII.
+Table VIII G-ColBERT SENSITIVITY OVER α
+α Setting
+Topological Weighting Configuration
+Precision@5
+Recall@5
+Multi-Hop Recall@5
+Gain over Base ColBERT
+α = 0.00
+Standard Unweighted ColBERT (Baseline)
+88.6%
+86.2%
+79.4%
+Baseline (0.0%)
+α = 0.10
+Light Graph Weighting
+90.2%
+88.1%
+82.5%
++1.6% P@5
+α = 0.25
+Moderate Graph Weighting
+91.8%
+89.8%
+85.2%
++3.2% P@5
+α = 0.50
+IRSARGO Optimal Setting (Selected)
+93.5%
+91.4%
+88.6%
++4.9% P@5
+α = 1.00
+Heavy Graph Weighting
+92.4%
+90.6%
+87.1%
++3.8% P@5
+The results show that when α = 0.50, G-ColBERT performs the best compared to unweighted ColBERT. Increasing α further (α = 1.00) performance of G-ColBERT drops. Now α = 0.50 produced the highest observed performance among the evaluated settings.
+8.6 Architectural Component Ablation Analysis
+Table IX isolates the contributions of individual system components across the evaluation workload.
+TABLE IX COMPACT ARCHITECTURAL COMPONENT ABLATION MATRIX
+System Configuration
+Precision@5
+Grounding Fidelity
+PIDR Security
+SCLR Leakage
+Primary Degradation Mechanism
+Full IRSARGO
+93.5%
+97.4%
+96.4%
+1.2%
+Optimal Full-System Baseline
+– G-ColBERT Reranker
+88.6%
+94.2%
+96.4%
+1.2%
+Loss of topological entity weighting
+– SMT Formal Prover
+93.5%
+90.2%
+96.4%
+1.2%
+Unverified LLM numerical hallucinations
+– DACL Vector Filter
+93.5%
+97.4%
+96.4%
+18.4%
+Privilege escalation & clearance leakage
+– Critic Agent
+93.5%
+92.8%
+96.4%
+1.2%
+Single-pass unrefined generation
+– Anti-Exfiltration Sanitizer
+93.5%
+97.4%
+78.6%
+1.2%
+Exposure to PII & SSRF exfiltration
+8.7 Robustness to Query Complexity
+The benchmark was stratified into three reasoning-complexity levels: 50,000 one-hop queries, 50,000 two-hop queries, and 50,270 three-hop queries.
+Table X PERFORMANCE ACROSS REASONING DEPTH
+Complexity
+Naive RAG
+GraphRAG
+IRSARGO
+IRSARGO Grounding
+1-Hop
+78.5%
+86.5%
+95.2%
+99.95%
+2-Hop
+64.2%
+79.8%
+94.5%
+99.90%
+3-Hop
+48.5%
+69.2%
+93.8%
+99.88%
+Naive RAG deteriorates substantially as reasoning depth increases. GraphRAG is more robust but still loses considerable accuracy between one-hop and three-hop queries. IRSARGO shows a smaller decline, retaining 93.8% accuracy on the hardest category. The G-ColBERT ablation suggests that part of this robustness arises from graph-guided token weighting, while formal validation provides a separate mechanism for preventing inconsistent technical assertions from passing through the generation layer.
+8.8 Backbone Generalization
+IRSARGO was additionally evaluated with Llama-3-8B-Instruct, Qwen-2.5-72B-Instruct, and GPT-4o-mini.
+TABLE XI MULTI-BACKBONE GENERALIZATION
+Backbone
+IRSARGO Precision@5
+Grounding
+DACL Isolation
+Llama-3-8B-Instruct
+93.5%
+99.90%
+99.90%
+Qwen-2.5-72B-Instruct
+94.4%
+99.92%
+99.90%
+GPT-4o-mini
+94.8%
+100.0%
+99.90%
+GPT-4o-mini was used only as an external comparative benchmark and not as part of the air-gapped deployment. The small variation in system-level security results across backbones is consistent with the architectural design: access control and formal verification are implemented outside the LLM rather than delegated to model behaviour.
+9. Discussion
+The experiments suggest three principal findings. First, security mechanisms need not be treated as post-processing around an otherwise conventional RAG system. Authorization can be pushed ahead of vector retrieval, and formal validation can be inserted between generation and release. This prevents restricted context and contradictory numerical claims from being treated as ordinary generation errors.
+Second, the proposed G-ColBERT formulation provides an independent retrieval contribution. Its improvement over both standard ColBERT and unweighted graph expansion indicates that knowledge-graph structure can influence late interaction directly rather than merely supplying additional prompt context.
+Third, IRSARGO illustrates a useful division of responsibility between probabilistic and deterministic components. Dense retrieval, reranking and generation remain learned and probabilistic. Access predicates, cryptographic membership and SMT-verifiable technical constraints are handled outside the LLM. This separation is particularly appropriate in high-consequence applications because it avoids requiring a generative model to self-enforce all security and consistency requirements.
+The results also illustrate the cost of this design. IRSARGO requires more execution stages and reports mean end-to-end latency of approximately 926 ms compared with 696 ms for Naive RAG. For interactive consumer applications, such overhead may be undesirable. For air-gapped engineering and compliance applications, however, additional processing may be acceptable if it reduces unauthorized retrieval and rejects constraint-violating outputs.
+10. Limitations and Threats to Validity
+SMT verification is not equivalent to universal formal verification of arbitrary natural-language responses. The strongest deterministic guarantee applies to assertions that can be extracted and mapped into explicit numerical or relational constraints.
+The benchmark is domain-specific. Aerospace technical material and government procurement rules contain many structured numerical and relational constraints, making them particularly suitable for SMT-based validation.
+Public validation uses N = 1,500 human-annotated instances drawn from RAGTruth, StrategyQA, and HotpotQA; broader domain-expert validation within aerospace and government compliance remains a useful direction for future work.
+Performance is reported for a particular corpus construction, embedding pipeline, graph representation and hardware environment. Deployment across larger corpora and different policy regimes requires further evaluation.
+11. Conclusion
+This paper presented IRSARGO, a zero-trust multi-agent RAG framework designed for high-assurance aerospace and government knowledge environments. The novelty of this work is the framework that treats retrieval, generation and security in a combined manner and not as independent concerns. IRSARGO integrates access-controlled retrieval, graph-guided late interaction, symbolic output validation and anti-exfiltration processing within one execution architecture.
+G-ColBERT and SMT-based assertion verification are two principal contributions of this paper. The first one   introduces graph-centrality weighting into ColBERT late interaction, and, the second one checks generated technical claims through satisfiability of source constraints and candidate assertions.
+On the primary frozen held-out benchmark of N = 10,000 queries, IRSARGO achieved 93.5% Precision@5, 95.0% Recall@5, 0.949 MRR@5, 97.4% grounding fidelity, 96.4% aggregate adversarial defence rate, 98.80% PII redaction, and 1.2% security-clearance leakage. The larger N = 150,270 workload is reported separately as a cumulative development, stress-testing, and adversarial-robustness evaluation. A dedicated 10,000-query ablation further shows that G-ColBERT outperforms standard ColBERT, GraphRAG, and unweighted graph expansion, particularly for multi-hop retrieval.
+Statements & Declarations
+Funding Statement
+This research received no specific grant from any funding agency in the public, commercial, or not-for-profit sectors.
+Conflict of Interest Disclosure
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this manuscript.
+Ethics Approval Statement
+Ethical approval was not required for this study because the research did not involve human participants, human subjects, human biological material, clinical interventions, or the collection of personally identifiable private information. The evaluation was conducted using computational benchmarks, publicly available datasets, and controlled synthetic/adversarial evaluation cases.
+Permission to Reproduce Material from Other Sources
+No copyrighted material requiring permission from third-party sources has been reproduced in this manuscript. All figures, tables, diagrams, and analytical results presented in the manuscript were prepared by the authors based on the study data and experimental outputs. Where external concepts, methods, or datasets are discussed, the corresponding sources are appropriately cited.
+Code and Data Availability: The code and data will be made available on request.
+Author Contributions:
+Subhabrata Banerjee: Conceptualization, Methodology, Supervision, Software, Writing – Original Draft.
+Arnab Kumar Dey: Data Curation, Investigation, Software, Validation, Writing – Original Draft.
+Samiran Chattopadhyay: Investigation, Methodology, Supervision, Writing – Review & Editing.
+Matangini Chattopadhyay: Project Administration, Supervision, Writing – Review & Editing.
+All authors read and approved the final manuscript.
+References
+
+Asai, A., Wu, Z., Wang, Y., Sil, A., & Hajishirzi, H. (2024). Self-RAG: Learning to retrieve, generate, and critique through self-reflection. In *Proceedings of the 12th International Conference on Learning Representations (ICLR 2024)*. https://openreview.net/forum?id=hSyW5qONTg
+
+Barrett, C., Sebastiani, R., Seshia, S. A., & Tinelli, C. (2010). The SMT-LIB standard: Version 2.0. In *Proceedings of the 8th International Workshop on Satisfiability Modulo Theories (SMT 2010)* (pp. 14–21).
+
+Cloud Native Computing Foundation. (2022). *Secure Production Identity Framework for Everyone (SPIFFE) standard and workload API* (CNCF SPIFFE/SPIRE Technical Committee Specification). Cloud Native Computing Foundation. https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/
+
+De Moura, L., & Bjørner, N. (2008). Z3: An efficient SMT solver. In C. R. Ramakrishnan & J. Reppy (Eds.), *Tools and Algorithms for the Construction and Analysis of Systems (TACAS 2008)* (Lecture Notes in Computer Science, Vol. 4963, pp. 337–340). Springer, Berlin, Heidelberg. https://doi.org/10.1007/978-3-540-78800-3_24
+
+Dmonte, A., Oruche, R., Zampieri, M., Calyam, P., & Augenstein, I. (2024). Claim verification in the age of large language models: A survey. *arXiv preprint arXiv:2408.14317*. https://doi.org/10.48550/arXiv.2408.14317
+
+Edge, D., Trinh, H., Cheng, N., Bradley, J., Chao, A., Mody, A., Truitt, S., & Larson, J. (2024). From local to global: A GraphRAG approach to query-focused summarization. *arXiv preprint arXiv:2404.16130*. https://doi.org/10.48550/arXiv.2404.16130
+
+Es, S., James, J., Espinosa-Anke, L., & Schockaert, S. (2023). RAGAS: Automated evaluation of retrieval augmented generation. In *Proceedings of the 18th Conference of the European Chapter of the Association for Computational Linguistics (EACL 2024): System Demonstrations* (pp. 150–158). https://doi.org/10.18653/v1/2024.eacl-demo.16
+
+Geva, M., Khashabi, D., Segal, E., Khot, T., Roth, D., & Berant, J. (2021). Did Aristotle use a laptop? A dataset for multi-hop reasoning in StrategyQA. *Transactions of the Association for Computational Linguistics*, 9, 346–359. https://doi.org/10.1162/tacl_a_00370
+
+Grassi, L., Khovratovich, D., Rechberger, C., Roy, A., & Schofnegger, M. (2021). Poseidon: A new hash function for zero-knowledge proof systems. In *Proceedings of the 30th USENIX Security Symposium (USENIX Security 21)* (pp. 519–535). USENIX Association.
+
+Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., & Fritz, M. (2023). Not what you’ve signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. In *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AI-Sec 2023)* (pp. 79–90). Association for Computing Machinery. https://doi.org/10.1145/3605764.3623982
+
+Groth, J. (2016). On the size of pairing-based non-interactive arguments. In M. Fischlin & J. S. Coron (Eds.), *Advances in Cryptology – EUROCRYPT 2016* (Lecture Notes in Computer Science, Vol. 9666, pp. 305–326). Springer, Berlin, Heidelberg. https://doi.org/10.1007/978-3-662-49896-5_11
+
+He, B., Chen, N., He, X., Yan, L., Wei, Z., Luo, J., & Ling, Z.-H. (2024). Retrieving, rethinking and revising: The chain-of-verification can improve retrieval augmented generation. In *Findings of the Association for Computational Linguistics: EMNLP 2024* (pp. 10371–10393). Association for Computational Linguistics. https://doi.org/10.18653/v1/2024.findings-emnlp.608
+
+He, L., Tang, P., Zhang, Y., Zhou, P., & Su, S. (2025). Mitigating privacy risks in retrieval-augmented generation via locally private entity perturbation. *Information Processing & Management*, 62(4), Article 104150. https://doi.org/10.1016/j.ipm.2025.104150
+
+He, X., Tian, Y., Sun, Y., Chawla, N. V., Laurent, T., LeCun, Y., Bresson, X., & Joshi, C. K. (2024). G-Retriever: Retrieval-augmented generation for textual graph understanding and question answering. *arXiv preprint arXiv:2402.07630*. https://doi.org/10.48550/arXiv.2402.07630
+
+Hu, Y., Lei, Z., Zhang, Z., Pan, B., Ling, C., & Zhao, L. (2024). GRAG: Graph retrieval-augmented generation. *arXiv preprint arXiv:2405.16506*. https://doi.org/10.48550/arXiv.2405.16506
+
+Indian Space Research Organisation. (2023). *PSLV and LVM3 launch vehicle specifications handbook*. ISRO Headquarters, Bengaluru, India.
+
+Jafari, N., & Allan, J. (2024). Robust claim verification through fact detection. *arXiv preprint arXiv:2407.18367*. https://doi.org/10.48550/arXiv.2407.18367
+
+Jayasundara, S. H., Arachchilage, N. A. G., & Russello, G. (2024). RAGent: Retrieval-based access control policy generation. *arXiv preprint arXiv:2409.07489*. https://doi.org/10.48550/arXiv.2409.07489
+
+Karpukhin, V., Oğuz, B., Min, S., Lewis, P., Wu, L., Edunov, S., Chen, D., & Yih, W. T. (2020). Dense passage retrieval for open-domain question answering. In *Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP 2020)* (pp. 6769–6781). Association for Computational Linguistics. https://doi.org/10.18653/v1/2020.emnlp-main.550
+
+Khattab, O., & Zaharia, M. (2020). ColBERT: Efficient and effective passage search via contextualized late interaction over BERT. In *Proceedings of the 43rd International ACM SIGIR Conference on Research and Development in Information Retrieval (SIGIR '20)* (pp. 39–48). Association for Computing Machinery. https://doi.org/10.1145/3397271.3401075
+
+Koga, T., Wu, R., & Chaudhuri, K. (2024). Privacy-preserving retrieval augmented generation with differential privacy. *arXiv preprint arXiv:2412.04697*. https://doi.org/10.48550/arXiv.2412.04697
+
+Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M., Yih, W. T., Rocktäschel, T., Riedel, S., & Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. In *Advances in Neural Information Processing Systems (NeurIPS 2020)* (Vol. 33, pp. 9459–9474).
+
+Li, Z., Li, C., Zhang, M., Mei, Q., & Bendersky, M. (2024). Retrieval augmented generation or long-context LLMs? A comprehensive study and hybrid approach. In *Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing: Industry Track (EMNLP 2024)* (pp. 881–893). Association for Computational Linguistics. https://doi.org/10.18653/v1/2024.emnlp-industry.67
+
+Liang, X., Niu, S., Li, Z., Chen, B., & Zhang, Y. (2025). SafeRAG: Benchmarking security in retrieval-augmented generation of large language model. In *Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (ACL 2025)* (pp. 4609–4631). Association for Computational Linguistics.
+
+Liu, Y., Jia, Y., Geng, R., Jia, J., & Gong, N. Z. (2024). Formalizing and benchmarking prompt injection attacks and defenses. In *Proceedings of the 33rd USENIX Security Symposium (USENIX Security 24)* (pp. 1–18). USENIX Association.
+
+Ministry of Finance, Government of India. (2017). *General Financial Rules 2017*. Department of Expenditure, New Delhi, India.
+
+Ni, B., Liu, Z., Wang, L., Lei, Y., Zhao, Y., Cheng, X., Zeng, Q., Dong, L., Xia, Y., Kenthapadi, K., Rossi, R., Dernoncourt, F., Tanjim, M. M., Ahmed, N., Liu, X., Fan, W., Blasch, E., Wang, Y., Jiang, M., & Derr, T. (2025). Towards trustworthy retrieval augmented generation for large language models: A survey. *arXiv preprint arXiv:2502.06872*. https://doi.org/10.48550/arXiv.2502.06872
+
+Niu, C., Wu, Y., Zhu, J., Xu, S., & Zhou, K. (2024). RAGTruth: A hallucination corpus for developing trustworthy retrieval-augmented language models. In *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (ACL 2024)* (pp. 10862–10878). Association for Computational Linguistics. https://doi.org/10.18653/v1/2024.acl-long.586
+
+Palanisamy, B., Chalapathi, G. S. S., Hassija, V., & Buyya, R. (2026). Security and privacy in retrieval-augmented generation: Architectures, threats, defenses, and future directions for building trustworthy systems. *arXiv preprint arXiv:2606.25533*.
+
+Pang, R., Cogan, R., Bauer, B., Jesse, S., Margulis, E., Moss, P., Pikus, D., & Wang, R. (2019). Zanzibar: Google’s consistent, global authorization system. In *Proceedings of the 2019 USENIX Annual Technical Conference (USENIX ATC 19)* (pp. 33–46). USENIX Association.
+
+Park, J. S., O'Brien, J. C., Cai, C. J., Morris, M. R., Liang, P., & Bernstein, M. S. (2023). Generative agents: Interactive simulacra of human behavior. In *Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology (UIST '23)* (pp. 1–22). Association for Computing Machinery. https://doi.org/10.1145/3586183.3606763
+
+Peng, B., Zhu, Y., Liu, Y., Bo, X., Shi, H., Hong, C., Zhang, Y., & Tang, S. (2025). Graph retrieval-augmented generation: A survey. *ACM Transactions on Information Systems*. Advance online publication. https://doi.org/10.1145/3777378
+
+Ru, D., Qiu, L., Hu, X., Zhang, Y., Han, S., & Zhang, M. (2024). RAGChecker: A fine-grained framework for diagnosing retrieval-augmented generation. In *Advances in Neural Information Processing Systems (NeurIPS 2024)*.
+
+Santhanam, K., Khattab, O., Saad-Falcon, J., Potts, C., & Zaharia, M. (2022). ColBERTv2: Effective and efficient retrieval via lightweight late interaction. In *Proceedings of the 2022 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (NAACL 2022)* (pp. 3715–3734). Association for Computational Linguistics. https://doi.org/10.18653/v1/2022.naacl-main.272
+
+Sarthi, P., Abdullah, S., Tuli, A., Khanna, S., Goldie, A., & Manning, C. D. (2024). RAPTOR: Recursive abstractive processing for tree-organized retrieval. In *Proceedings of the 12th International Conference on Learning Representations (ICLR 2024)*. https://openreview.net/forum?id=gnqlwt42AY
+
+Su, J., Zhou, J. P., Zhang, Z., Nakov, P., & Cardie, C. (2024). Towards more robust retrieval-augmented generation: Evaluating RAG under adversarial poisoning attacks. *arXiv preprint arXiv:2412.16708*. https://doi.org/10.48550/arXiv.2412.16708
+
+Sun, C., Sheng, Y., Padon, O., & Barrett, C. (2024). Clover: Closed-loop verifiable code generation. In *Proceedings of the 1st International Symposium on AI Verification (SAIV 2024)* (Lecture Notes in Computer Science, Vol. 14959, pp. 134–155). Springer, Cham. https://doi.org/10.1007/978-3-031-65633-0_8
+
+Tsaneva, S., Dessì, D., Osborne, F., & Sabou, M. (2025). Knowledge graph validation by integrating LLMs and human-in-the-loop. *Information Processing & Management*, 62(5), Article 104145. https://doi.org/10.1016/j.ipm.2025.104145
+
+Wen, T., Wang, Z., Li, S., Wang, X., Wang, Y., Zhang, Y., & Liu, Q. (2025). Defending against indirect prompt injection by instruction detection. In *Findings of the Association for Computational Linguistics: EMNLP 2025* (pp. 19472–19487). Association for Computational Linguistics. https://doi.org/10.18653/v1/2025.findings-emnlp.1060
+
+Wu, H., Barrett, C., & Narodytska, N. (2024). Lemur: Integrating large language models in automated program verification. In *Proceedings of the 12th International Conference on Learning Representations (ICLR 2024)*. https://openreview.net/forum?id=d1z8Kj0rX8
+
+Wu, S., Xiong, Y., Cui, Y., Zhang, W., & Wang, H. (2026). Retrieval-augmented generation for natural language processing: A survey. *Artificial Intelligence Review*, 59(1), Article 192. https://doi.org/10.1007/s10462-025-11024-w
+
+Yang, Z., Qi, P., Zhang, S., Bengio, Y., Cohen, W., Salakhutdinov, R., & Manning, C. D. (2018). HotpotQA: A dataset for diverse, explainable multi-hop question answering. In *Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing (EMNLP 2018)* (pp. 2369–2380). Association for Computational Linguistics. https://doi.org/10.18653/v1/D18-1259
+
+Yao, G., Tang, Y., Wu, H., Cao, J., Sui, Y., Song, D., & Ji, S. (2026). U-RAG: Utility-aware Retrieval-Augmented Generation via marginal gain modeling. *Information Processing & Management*, 64(2), Part B, Article 105186. https://doi.org/10.1016/j.ipm.2026.105186
+
+Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., & Cao, Y. (2023). ReAct: Synergizing reasoning and acting in language models. In *Proceedings of the 11th International Conference on Learning Representations (ICLR 2023)*. https://openreview.net/forum?id=WE_vluYUL-X
+
+Zeng, S., Li, Y., Wu, X., Zhang, M., Chen, H., & Liu, H. (2024). Mitigating the privacy issues in retrieval-augmented generation (RAG) via pure synthetic data. *arXiv preprint arXiv:2406.14773*. https://doi.org/10.48550/arXiv.2406.14773
+
+Zhou, M., Tang, J., Zeng, W., & Zhao, X. (2026). INKER: Adaptive dynamic retrieval augmented generation with internal-external knowledge integration. *Information Processing & Management*, 63(3), Article 104534. https://doi.org/10.1016/j.ipm.2025.104534
+
+Zou, W., Geng, R., Wang, B., & Jia, J. (2024). PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models. In *Proceedings of the 33rd USENIX Security Symposium (USENIX Security 24)* (pp. 1–18). USENIX Association.
