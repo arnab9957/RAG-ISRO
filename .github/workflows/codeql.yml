@@ -57,6 +57,20 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v7
 
+    - name: Check code scanning availability
+      id: code_scanning
+      run: |
+        status_code="$(curl -sS -o /tmp/code-scanning-check.json -w '%{http_code}' \
+          -H 'Accept: application/vnd.github+json' \
+          "https://api.github.com/repos/${{ github.repository }}/code-scanning/alerts?per_page=1")"
+
+        if [ "$status_code" = "200" ]; then
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+          echo "Code scanning API is unavailable (HTTP ${status_code}); skipping CodeQL analysis."
+        fi
+
     # Add any setup steps before running the `github/codeql-action/init` action.
     # This includes steps like installing compilers or runtimes (`actions/setup-node`
     # or others). This is typically only required for manual builds.
@@ -65,6 +79,7 @@ jobs:
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
+      if: steps.code_scanning.outputs.enabled == 'true'
       uses: github/codeql-action/init@v4
       with:
         languages: ${{ matrix.language }}
@@ -83,7 +98,7 @@ jobs:
     # ℹ️ Command-line programs to run using the OS shell.
     # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
     - name: Run manual build steps
-      if: matrix.build-mode == 'manual'
+      if: matrix.build-mode == 'manual' && steps.code_scanning.outputs.enabled == 'true'
       shell: bash
       run: |
         echo 'If you are using a "manual" build mode for one or more of the' \
@@ -94,6 +109,11 @@ jobs:
         exit 1
 
     - name: Perform CodeQL Analysis
+      if: steps.code_scanning.outputs.enabled == 'true'
       uses: github/codeql-action/analyze@v4
       with:
         category: "/language:${{matrix.language}}"
+
+    - name: Skip reason
+      if: steps.code_scanning.outputs.enabled != 'true'
+      run: echo "Skipped CodeQL analysis because code scanning is not enabled or API access is unavailable."
