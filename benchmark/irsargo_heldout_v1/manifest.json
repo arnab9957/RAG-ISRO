@@ -1,0 +1,32 @@
+{
+  "name": "IRSARGO held-out test set v1",
+  "created": "2026-12-06T03:42:33.178Z",
+  "system_freeze_commit": "6ad95a1f3fa1c030597b8aa5227493486f1ac2a3",
+  "corpus_snapshot_sha256": "645e1df5d747aa2279118aa73095d55b919f441414aebc5f9c6483a3f3d8c156",
+  "total": 12,
+  "per_cell": 2,
+  "cells": {
+    "ISRO-1": 2,
+    "ISRO-2": 2,
+    "ISRO-3": 2,
+    "GFR-1": 2,
+    "GFR-2": 2,
+    "GFR-3": 2
+  },
+  "annotation_subset": 12,
+  "accepted_generated": 18,
+  "revalidation_failures": {},
+  "dropped": {},
+  "overlap_with_development": {
+    "exact": 0,
+    "near_duplicate_threshold_jaccard": 0.6,
+    "checked_against": [
+      "benchmark_queries_150270.jsonl",
+      "synthetic_qac_training.json"
+    ]
+  },
+  "generator_models": [
+    "gemini/gemini-3.5-flash"
+  ],
+  "status": "Gold answers are LLM-drafted and validated automatically; they must be checked by the annotators before results are reported."
+}

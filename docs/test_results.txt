@@ -1,0 +1,67 @@
+﻿=== npx tsx scripts/test_evidence_support.ts ===
+node.exe : npm notice run react-example@0.0.0 npx
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\AGEMC6\AppData\Roaming ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run react-example@0.0.0 npx:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm notice run ^"tsx^" scripts/test_evidence_support.ts
+PASS  extractClaims splits sentences and keeps decimals intact
+PASS  extractClaims does not split on "Rs."
+PASS  extractNumbers normalizes Indian digit grouping
+PASS  isFormalizable: numbers and relational phrases yes, plain prose no
+PASS  classifyByRule: matching value is Supported
+PASS  classifyByRule: different value in same unit is Contradicted
+PASS  classifyByRule: negation flip is Contradicted
+PASS  classifyByRule: number absent from evidence (no same-unit value) is Unsupported
+PASS  pipeline: supported, contradicted and unsupported claims are separated
+PASS  pipeline: only Supported + formalizable claims reach SMT
+PASS  pipeline: GFR threshold claim is Supported and sent to SMT
+PASS  pipeline: no passages means every claim is Unsupported
+PASS  pipeline: LLM judge overrides the rule label and is recorded
+PASS  pipeline: LLM judge returning null falls back to the rule label
+PASS  parseJudgeLabel reads exactly one label and rejects ambiguous replies
+PASS  extractNumbers: "25,000/-" is read as rupees; "CE-20" is not a number
+PASS  classifyByRule: changed amount without a unit is Contradicted when its context matches
+PASS  classifyByRule: other values in the same unit but a different context do not conflict
+
+All tests passed.
+Exit code: 0
+
+=== npx tsx scripts/test_z3_engine.ts ===
+node.exe : npm notice run react-example@0.0.0 npx
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\AGEMC6\AppData\Roaming ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run react-example@0.0.0 npx:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm notice run ^"tsx^" scripts/test_z3_engine.ts
+E:\RAG-ISRO\scripts\test_z3_engine.ts:6
+import { extractSMTConstraints, solveSMTConstraints, warmUpZ3 } from '../src/lib/z3SolverEngine';
+                                                     ^
+SyntaxError: The requested module '../src/lib/z3SolverEngine' does not provide an export named 'warmUpZ3'
+    at #asyncInstantiate (node:internal/modules/esm/module_job:327:21)
+    at async ModuleJob.run (node:internal/modules/esm/module_job:431:5)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.19.0
+Exit code: 1
+
+=== npm run lint (tsc --noEmit) ===
+node.exe : npm notice run react-example@0.0.0 lint
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\AGEMC6\AppData\Roaming ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run react-example@0.0.0 lint:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+npm notice run tsc --noEmit
+scripts/test_z3_engine.ts(6,54): error TS2305: Module '"../src/lib/z3SolverEngine"' has no exported member 'warmUpZ3'.
+scripts/test_z3_engine.ts(38,18): error TS2339: Property 'claimAssertionsChecked' does not exist on type 'SMTVerificationResult'.
+scripts/test_z3_engine.ts(62,18): error TS2339: Property 'claimAssertionsChecked' does not exist on type 'SMTVerificationResult'.
+server/index.ts(242,22): error TS2503: Cannot find namespace 'nodemailer'.
+src/lib/evidenceSupport.ts(359,37): error TS2339: Property 'claimAssertionsChecked' does not exist on type 'SMTVerificationResult'.
+Exit code: 2

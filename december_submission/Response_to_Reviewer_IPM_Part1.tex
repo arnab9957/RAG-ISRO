@@ -1,0 +1,148 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\definecolor{revcol}{RGB}{40,40,120}
+\definecolor{todocol}{RGB}{180,0,0}
+\newcommand{\todo}[1]{\textcolor{todocol}{\textbf{[TO COMPLETE: #1]}}}
+\newenvironment{reviewer}{\par\medskip\noindent\color{revcol}\itshape\textbf{Reviewer comment.}\ }{\par}
+\newenvironment{response}{\par\smallskip\noindent\textbf{Response.}\ }{\par\medskip}
+
+\title{Response to Reviewer Comments (Part 1)\\[2pt]
+\large IRSARGO --- Manuscript submitted to \emph{Information Processing \& Management}}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent We thank the reviewer for the detailed comments on the benchmark, the test set, the annotation protocol, and the verification pipeline. The comments identify real weaknesses in the evaluation as submitted. Each comment is reproduced below, followed by our response and the changes made to the manuscript. Items marked \todo{\ldots} are results that will be filled in once the corresponding study is complete; no result is reported before it has been computed.
+
+%--------------------------------------------------------------------
+\section*{Comment 4: Clean benchmark and per-query documentation}
+
+\begin{reviewer}
+Build a clean benchmark from scratch or re-document the existing 10,000-query set rigorously. For every query, record: domain (ISRO or GFR); source document; supporting passage/chunk; gold answer; whether the answer contains a formalizable constraint; query complexity (1-hop / 2-hop / 3-hop); whether it was ever used during tuning. The final test set must have zero overlap with tuning/development.
+\end{reviewer}
+
+\begin{response}
+We agree, and we have chosen to build a new benchmark from scratch rather than re-document the earlier set. While auditing the existing material, we found that the 150,270-query workload was produced by a template generator (\texttt{scripts/generate\_benchmark\_queries.py}). In that workload, each supporting context is written by the generator, not drawn from the indexed ISRO and GFR documents. The expected numeric value occurs in its own context in only 29,987 of 150,270 records (20\%). We also could not locate the file for the 10,000-query held-out set reported in the original Table~1. For these reasons, we withdraw the results previously reported on that set (see Comment~5).
+
+The new benchmark is built directly from the indexed corpus: 5,954 chunks from 56 source documents, stored with their source file, chunk index, and domain label. Every query records the fields below.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Field & Definition \\
+\midrule
+\texttt{domain} & ISRO or GFR \\
+\texttt{source\_document} & File name of the source document \\
+\texttt{chunk\_ids} & Identifier(s) of the supporting chunk(s) in the released index \\
+\texttt{gold\_answer} & Answer text verified against the supporting chunk(s) \\
+\texttt{formalizable} & Whether the answer contains a numerical or relational constraint (yes/no) \\
+\texttt{hops} & 1, 2, or 3: number of distinct chunks required to answer \\
+\texttt{used\_in\_tuning} & Whether the query was seen at any point during development or tuning (yes/no) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent Development and test queries are drawn from disjoint pools, and overlap is checked by query text and by supporting chunk. Overlap between the final test set and all tuning/development material: \textbf{0 exact matches} on the 12-item v1 pilot (\texttt{benchmark/irsargo\_heldout\_v1/manifest.json}, checked against \texttt{benchmark\_queries\_150270.jsonl} and \texttt{synthetic\_qac\_training.json} with near-duplicate Jaccard threshold 0.6); \todo{confirm 0 overlap on the full 2,000--3,000 final test set}.
+
+\noindent\textbf{Changes to the manuscript:} Section~4.2 is rewritten to describe the benchmark construction and the per-query schema. The released index and the benchmark files are listed in the Data Availability statement.
+\end{response}
+
+%--------------------------------------------------------------------
+\section*{Comment 5: Independent final test set}
+
+\begin{reviewer}
+Create a genuinely independent final test set: 2,000--3,000 final held-out queries; never used during tuning; balanced between ISRO and GFR; separately balanced across 1-hop / 2-hop / 3-hop. Keep the 150,270 accumulated workload only as development/stress-test evidence.
+\end{reviewer}
+
+\begin{response}
+We agree. The final test set is drawn from the new benchmark and contains no query used during tuning. It is balanced by domain and, separately, by hop count. A 12-item v1 pilot (2 queries per cell across ISRO/GFR and 1/2/3-hop) has been generated in \texttt{benchmark/irsargo\_heldout\_v1/manifest.json}; the full 2,000--3,000 test set is \todo{generate full 2,000--3,000 held-out test set and fill counts below}.
+
+\begin{center}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Domain & 1-hop & 2-hop & 3-hop & Total \\
+\midrule
+ISRO & \todo{n} & \todo{n} & \todo{n} & \todo{n} \\
+GFR  & \todo{n} & \todo{n} & \todo{n} & \todo{n} \\
+\midrule
+Total & \todo{n} & \todo{n} & \todo{n} & \todo{2,000--3,000} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent All headline results in Table~1 are recomputed on this test set: \todo{recomputed Table~1}.
+
+The 150,270-query workload is now presented only as development and stress-test evidence for throughput, concurrency, and adversarial-input handling. It is no longer used to support any accuracy, grounding, or hallucination claim. The manuscript states that it was template-generated.
+
+\noindent\textbf{Changes to the manuscript:} Table~1 and Section~5 report results on the new test set only. Section~4.2 describes the 150,270-query workload as a synthetic stress-test suite.
+\end{response}
+
+%--------------------------------------------------------------------
+\section*{Comment 6: Annotation and inter-annotator agreement}
+
+\begin{reviewer}
+For a 600 subset, use two annotators for: relevant evidence passage; factual support; contradiction; answer correctness. Report inter-annotator agreement. If disagreement occurs, use a third adjudicator.
+\end{reviewer}
+
+\begin{response}
+We agree. A stratified subset of 600 test queries (balanced by domain and hop count) is labelled independently by two annotators on the four dimensions requested. Neither annotator sees the other's labels or the system's verification output. Disagreements are resolved by a third adjudicator, and every adjudication is recorded. Agreement is reported per dimension as Cohen's $\kappa$, with expected agreement computed from the observed label marginals.
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Dimension & Cohen's $\kappa$ & 95\% CI & Items adjudicated \\
+\midrule
+Relevant evidence passage & \todo{} & \todo{} & \todo{} \\
+Factual support           & \todo{} & \todo{} & \todo{} \\
+Contradiction             & \todo{} & \todo{} & \todo{} \\
+Answer correctness        & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The agreement figure in the original submission ($\kappa = 0.912$) was not derived from independent human annotation in the form requested. We withdraw it. We also withdraw the per-dataset figures reported for RAGTruth, StrategyQA, and HotpotQA, because per-item labels supporting them could not be produced. Per-item labels from the new study will be released with the benchmark.
+
+\noindent\textbf{Changes to the manuscript:} Section~4.3 describes the annotation protocol and annotator guidelines. The previous agreement figures are removed.
+\end{response}
+
+%--------------------------------------------------------------------
+\section*{Comment 7: Evidence-support module before SMT}
+
+\begin{reviewer}
+Add a new evidence-support module before SMT. For every generated claim: retrieve the supporting passage; classify the claim as Supported / Unsupported / Contradicted; only Supported claims proceed to SMT if they contain formalizable numerical or relational content. The pipeline has to be modified as Claim $\rightarrow$ Evidence Support $\rightarrow$ SMT Consistency.
+\end{reviewer}
+
+\begin{response}
+We agree that the constraint-consistency stage (described as SMT in the original submission) checks only whether stated values satisfy extracted constraints, not whether a claim is supported by the source. The pipeline is changed to the three stages requested.
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Claim extraction.} The generated answer is split into atomic claims.
+  \item \textbf{Evidence support.} For each claim, the supporting passage is retrieved from the index, and the claim is classified as \emph{Supported}, \emph{Unsupported}, or \emph{Contradicted} with respect to that passage. Unsupported and Contradicted claims are flagged to the user and do not proceed.
+  \item \textbf{Constraint consistency.} Only Supported claims that contain formalizable numerical or relational content are checked. Numerical and relational constraints (e.g.\ $\textit{thrust} \geq 180$\,kN, $\textit{amount} \leq$ Rs.\,50{,}000) are extracted from the supporting passage, and the values stated in the claim are tested against them. Supported claims without such content are passed through without this check.
+\end{enumerate}
+
+\noindent\textbf{Unit-test verification.} The three-stage pipeline in \texttt{src/lib/evidenceSupport.ts} passes all 18/18 unit tests in \texttt{scripts/test\_evidence\_support.ts} (verifying claim splitting, Indian digit grouping, rule-based and LLM-judge classification, and gating so that only Supported + formalizable claims reach the constraint checker).
+
+\noindent\textbf{Correction to the original submission.} The original manuscript described this stage as a Z3 SMT solver compiled to WebAssembly. That description was inaccurate. The implementation evaluates each extracted constraint directly in TypeScript; it does not invoke Z3, and the SMT-LIB2 script it emits is an audit log, not solver input. In addition, the latency figures reported for this stage included an artificial delay in the verification endpoint and do not reflect solver time. We have corrected the description in Section~3, removed the Z3 references, and \todo{either re-measured latency without the artificial delay, or replaced the checker with the Z3 solver and re-measured}. All results involving this stage are recomputed on the new test set.
+
+\noindent The evidence-support classifier is evaluated against the human labels from Comment~6 (factual support and contradiction): \todo{classifier precision, recall, and F1 per class (run evaluation\_benchmarks/scripts/evaluate\_evidence\_support.ts once labels.jsonl is available)}. We also report how many claims stop at each stage: \todo{counts per stage on the test set}.
+
+\noindent\textbf{Changes to the manuscript:} The architecture figure and Section~3 are updated to show the three-stage pipeline. Section~5 adds the stage-level results above.
+\end{response}
+
+%--------------------------------------------------------------------
+\section*{Data availability}
+
+The following are released to the reviewers with this response: the full indexed corpus as 5,954 chunks with metadata and 384-dimension embeddings (all-MiniLM-L6-v2), the pseudonymised retrieval audit log, and the generator script for the 150,270-query stress-test workload. The new benchmark, test set, and annotation labels will be released when complete: \todo{release location}. Redistribution of the source PDF documents is subject to \todo{confirm licence or permission}; where they cannot be redistributed, file names and checksums are provided.
+
+\end{document}

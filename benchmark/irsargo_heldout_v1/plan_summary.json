@@ -1,0 +1,58 @@
+{
+  "seed": 20261206,
+  "perCell": 640,
+  "corpusSha256": "645e1df5d747aa2279118aa73095d55b919f441414aebc5f9c6483a3f3d8c156",
+  "excludedFiles": {
+    "130x0g4e1.pdf": "CCSDS international standards, not ISRO documents",
+    "130x2g3.pdf": "CCSDS international standards, not ISRO documents",
+    "130x3g1.pdf": "CCSDS international standards, not ISRO documents",
+    "131x31o1c1.pdf": "CCSDS international standards, not ISRO documents",
+    "131x3b2e1.pdf": "CCSDS international standards, not ISRO documents",
+    "133x0b2e2.pdf": "CCSDS international standards, not ISRO documents",
+    "133x1b3e1.pdf": "CCSDS international standards, not ISRO documents",
+    "350x0g3.pdf": "CCSDS international standards, not ISRO documents",
+    "355x0b2.pdf": "CCSDS international standards, not ISRO documents",
+    "500x0g4.pdf": "CCSDS international standards, not ISRO documents",
+    "500x2g3.pdf": "CCSDS international standards, not ISRO documents",
+    "502x0b3e2.pdf": "CCSDS international standards, not ISRO documents",
+    "702x1b1c2.pdf": "CCSDS international standards, not ISRO documents",
+    "975f38cd_26-27_e-Gov_standards.pdf": "Unrelated organisation / e-governance newsletter",
+    "annualreport-1756985190004-681268417.pdf": "Central Vigilance Commission documents",
+    "Annual_report_2022_23.pdf": "Ministry of Finance annual reports, neither ISRO nor GFR",
+    "AR 2024-25 (English).pdf": "Ministry of Finance annual reports, neither ISRO nor GFR",
+    "Audit_report2025.pdf": "Unrelated organisation / e-governance newsletter",
+    "cteo-guidelines-en-1773052625806.pdf": "Central Vigilance Commission documents",
+    "dos_ccscca_rules_1976.pdf": "CCS(CCA) rules; scanned text is garbled",
+    "FINAL ANNUAL REPORT ENGLISH with cover (2).pdf": "Ministry of Finance annual reports, neither ISRO nor GFR",
+    "Final DDG (2026-27) MoF-1.pdf": "Budget documents; extracted text largely garbled",
+    "ISRO Administrative Operations Documentation.pdf": "Secondary write-up of unknown authorship",
+    "Navigation Data Messages.pdf": "CCSDS international standards, not ISRO documents",
+    "OOMF2026-27-English28-01-2026Final-OutcomeBudgetE2026_2027.pdf": "Budget documents; extracted text largely garbled",
+    "OutcomeBudget2025_2026.pdf": "Budget documents; extracted text largely garbled",
+    "Text_to_PDF_Onlinenotpad.pdf": "Text of the IRSARGO paper itself (would make the test set circular)"
+  },
+  "domains": {
+    "ISRO": {
+      "chunksInDomain": 905,
+      "usableChunks": 833,
+      "maxUsesPerChunkPerCell": 2,
+      "linkableEntities": 1774,
+      "candidatesPerCell": {
+        "3-hop": 431,
+        "2-hop": 640,
+        "1-hop": 640
+      }
+    },
+    "GFR": {
+      "chunksInDomain": 1524,
+      "usableChunks": 1426,
+      "maxUsesPerChunkPerCell": 2,
+      "linkableEntities": 1646,
+      "candidatesPerCell": {
+        "3-hop": 640,
+        "2-hop": 640,
+        "1-hop": 640
+      }
+    }
+  }
+}

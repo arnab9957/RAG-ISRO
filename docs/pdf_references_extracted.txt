@@ -1,0 +1,153 @@
+=== PAGE 16 ===
+Page 16 
+interactions. Second, the design decouples generative reasoning from symbolic validation where a language model 
+generates assertion candidates, while mathematically verifiable statements are checked using the satisfiability of C_D ∧ 
+A_Y in relation to retrieved evidence. 
+9.3 Practical and Policy Implications 
+The design is such that the system is meant for use in high-assurance information systems where an increased level of 
+latency is allowed in return for improved authorization at the time of access as well as verification after production. In 
+the case of aerospace telemetry auditing, the SMT layer evaluates numerical tolerance extractability and stage or 
+subsystem specifications in relation to the constraints of the source. With regard to statutory procurement requirements, 
+relational inequalities are used to prove formally modeled thresholds based on GFR 2017. 
+9.4 Differentiation from Existing Paradigms 
+IRSARGO sets itself apart from naïve RAG, agentic RAG, GraphRAG, and access control-oriented pipelines by the 
+location and manner of integration of its controls. Naïve RAG focuses mostly on retrieval and generation, but does not 
+involve hard authorization or claim verification. Agentic RAG approaches through the ReAct method add iterative 
+reasoning but lack verification through the model. GraphRAG adds structure-aware retrieval and reasoning but lacks 
+user-specific authorization or consistent symbolic constraints by its own right. Zanzibar/OpenFGA-style pipelines offer 
+relationship-based authorization but lack generation grounding. IRSARGO includes pre-retrieval authorization, graph-
+aware late interaction, verification of representable claims, and sanitization in a single path of execution. In this light, 
+the guarantee provided by the system should be considered limited: only formally representable claims are guaranteed 
+deterministic consistency using SMT, whereas the whole system is probabilistic. 
+10. Limitations and Threats to Validity 
+ SMT verification is not equivalent to universal formal verification of arbitrary natural-language responses. The 
+strongest deterministic guarantee applies to assertions that can be extracted and mapped into explicit numerical or 
+relational constraints. 
+ The benchmark is domain-specific. Aerospace technical material and government procurement rules contain many 
+structured numerical and relational constraints, making them particularly suitable for SMT-based validation. 
+ Public validation uses N = 1,500 human-annotated instances drawn from RAGTruth, StrategyQA, and HotpotQA; 
+broader domain-expert validation within aerospace and government compliance remains a useful direction for 
+future work. 
+ Performance is reported for a particular corpus construction, embedding pipeline, graph representation and 
+hardware environment. Deployment across larger corpora and different policy regimes requires further evaluation. 
+11. Conclusion 
+This paper presented IRSARGO, a zero-trust multi-agent RAG framework designed for high-assurance aerospace 
+and government knowledge environments. The novelty of this work is the framework that treats retrieval, generation 
+and security in a combined manner and not as independent concerns. IRSARGO integrates access-controlled retrieval, 
+graph-guided late interaction, symbolic output validation and anti-exfiltration processing within one execution 
+architecture. 
+G-ColBERT and SMT-based assertion verification are two principal contributions of this paper. The first one   
+introduces graph-centrality weighting into ColBERT late interaction, and, the second one checks generated technical 
+claims through satisfiability of source constraints and candidate assertions.  
+On the primary frozen held-out benchmark of N = 10,000 queries, IRSARGO achieved 93.5% Precision@5, 95.0% 
+Recall@5, 0.949 MRR@5, 97.4% grounding fidelity, 96.4% aggregate adversarial defence rate, 98.80% PII redaction, 
+and 1.2% security-clearance leakage. The larger N = 150,270 workload is reported separately as a cumulative 
+development, stress-testing, and adversarial-robustness evaluation. A dedicated 10,000-query ablation further shows 
+that G-ColBERT outperforms standard ColBERT, GraphRAG, and unweighted graph expansion, particularly for multi-
+hop retrieval. 
+ 
+=== PAGE 17 ===
+Page 17 
+References 
+Asai, A., Wu, Z., Wang, Y., Sil, A., & Hajishirzi, H. (2024). Self-RAG: Learning to retrieve, generate, and critique 
+through self-reflection. International Conference on Learning Representations (ICLR). 
+Barrett, C., Stump, A., & Tinelli, C. (2010). The SMT-LIB standard: Version 2.0. Proceedings of SMT, 14–21. 
+CNCF SPIFFE/SPIRE Technical Committee (2022). SPIFFE standard specification. Cloud Native Computing 
+Foundation. 
+de Moura, L., & Bjørner, N. (2008). Z3: An efficient SMT solver. TACAS, 337–340. 
+Dmonte, A., Oruche, R., Zampieri, M., Calyam, P., & Augenstein, I. (2024). Claim verification in the age of large 
+language models: A survey. arXiv. https://arxiv.org/abs/2408.14317 
+Edge, D., Trinh, H., Cheng, N., Bradley, J., Chao, A., Mody, A., Truitt, S., Metropolitansky, D., Ness, R. O., & Larson, 
+J. (2024). From local to global: A graph RAG approach to query-focused summarization. arXiv. 
+https://arxiv.org/abs/2404.16130 
+Es, S., James, J., Espinosa Anke, L., & Schockaert, S. (2023). RAGAS: Automated evaluation of retrieval augmented 
+generation. arXiv. https://arxiv.org/abs/2311.09476 
+Geva, M., Khashabi, D., Segal, E., Khot, T., Roth, D., & Berant, J. (2021). Did Aristotle use a laptop? A dataset for 
+multi-hop reasoning in StrategyQA. Transactions of the Association for Computational Linguistics, 9, 346–
+359. https://doi.org/10.1162/tacl_a_00370 
+Grassi, L., Khovratovich, D., Rechberger, C., Roy, A., & Schofnegger, M. (2021). Poseidon: A new hash function for 
+zero-knowledge proof systems. 30th USENIX Security Symposium, 519–535. 
+Groth, J. (2016). On the size of pairing-based non-interactive arguments. Advances in Cryptology – EUROCRYPT, 
+LNCS 9666, 305–326. https://doi.org/10.1007/978-3-662-49896-5_11 
+He, B., Chen, N., He, X., Yan, L., Wei, Z., Luo, J., & Ling, Z.-H. (2024). Retrieving, rethinking and revising: The 
+chain-of-verification can improve retrieval augmented generation. Findings of EMNLP, 10371–10393. 
+He, L., Tang, P., Zhang, Y., Zhou, P., & Su, S. (2025). Mitigating privacy risks in retrieval-augmented generation via 
+locally private entity perturbation. Information Processing & Management, 62(4), Article 104150. 
+https://doi.org/10.1016/j.ipm.2025.104150 
+He, X., Tian, Y., Sun, Y., Chawla, N. V., Laurent, T., LeCun, Y., Bresson, X., & Hooi, B. (2024). G-Retriever: 
+Retrieval-augmented generation for textual graph understanding and question answering. arXiv. 
+https://arxiv.org/abs/2402.07630 
+Hu, Y., Lei, Z., Zhang, Z., Pan, B., Ling, C., & Zhao, L. (2024). Grag: Graph retrieval-augmented generation. arXiv. 
+https://arxiv.org/abs/2405.16506 
+Indian Space Research Organisation (2023). PSLV and LVM3 launch vehicle specifications handbook. ISRO 
+Headquarters. 
+Jafari, N., & Allan, J. (2024). Robust claim verification through fact detection. arXiv. https://arxiv.org/abs/2407.18367 
+Jayasundara, S. H., Arachchilage, N. A. G., & Russello, G. (2024). RAGent: Retrieval-based access control policy 
+generation. arXiv. https://arxiv.org/abs/2409.07489 
+Karpukhin, V., Oğuz, B., Min, S., Lewis, P., Wu, L., Edunov, S., Chen, D., & Yih, W.-t. (2020). Dense passage 
+retrieval for open-domain question answering. Proceedings of EMNLP, 6769–6781. 
+Khattab, O., & Zaharia, M. (2020). ColBERT: Efficient and effective passage search via contextualized late interaction 
+over BERT. Proceedings of SIGIR, 39–48. 
+Koga, T., Wu, R., & Chaudhuri, K. (2024). Privacy-preserving retrieval augmented generation with differential 
+privacy. arXiv. https://arxiv.org/abs/2412.04697 
+Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M., Yih, W.-t., Rocktäschel, 
+T., Riedel, S., & Kiela, D. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. 
+Advances in Neural Information Processing Systems, 33, 9459–9474. 
+Li, Z., Li, C., Zhang, M., Mei, Q., & Bendersky, M. (2024). Retrieval augmented generation or long-context LLMs? A 
+comprehensive study and hybrid approach. EMNLP Industry Track, 881–893. 
+Liang, X., Niu, S., Li, Z., Chen, B., & Zhang, Y. (2025). SafeRAG: Benchmarking security in retrieval-augmented 
+generation of large language models. Proceedings of the 63rd Annual Meeting of the Association for 
+Computational Linguistics (ACL), 4609–4631. 
+Liu, Y., Jia, Y., Geng, R., Jia, J., & Gong, N. Z. (2024). Formalizing and benchmarking prompt injection attacks and 
+defenses. 33rd USENIX Security Symposium. 
+Ministry of Finance, Government of India (2017). General financial rules 2017. Department of Expenditure. 
+Ni, B., Liu, Z., Wang, L., Lei, Y., Zhao, Y., Cheng, X., Zeng, Q., Dong, L., Xia, Y., Kenthapadi, K., Rossi, R., 
+Dernoncourt, F., Tanjim, M. M., Ahmed, N., Liu, X., Fan, W., Blasch, E., Wang, Y., Jiang, M., & Derr, T. 
+(2025). Towards trustworthy retrieval augmented generation for large language models: A survey. arXiv. 
+https://arxiv.org/abs/2502.06872 
+=== PAGE 18 ===
+Page 18 
+Niu, C., Wu, Y., Zhu, J., Xu, S., & Zhou, K. (2024). RAGTruth: A hallucination corpus for developing trustworthy 
+retrieval-augmented language models. Proceedings of the 62nd Annual Meeting of the Association for 
+Computational Linguistics (ACL), 10862–10878. 
+Palanisamy, B., Chalapathi, G. S. S., Hassija, V., & Buyya, R. (2026). Security and privacy in retrieval-augmented 
+generation: Architectures, threats, defenses, and future directions for building trustworthy systems. arXiv. 
+https://arxiv.org/abs/2606.25533 
+Pang, R., Caceres, R., Burrows, M., Chen, Z., Dave, P., Germer, N., Golynski, A., Graney, K., Kang, N., Kissner, L., 
+Korn, J. L., Parmar, A., Richards, C. D., & Wang, M. (2019). Zanzibar: Google’s consistent, global 
+authorization system. USENIX Annual Technical Conference, 33–46. 
+Park, J. S., O'Brien, J. C., Cai, C. J., Morris, M. R., Liang, P., & Bernstein, M. S. (2023). Generative agents: Interactive 
+simulacra of human behavior. Proceedings of UIST, 1–22. 
+Peng, B., Zhu, Y., Liu, Y., Bo, X., Shi, H., Hong, C., Zhang, Y., & Tang, S. (2026). Graph retrieval-augmented 
+generation: A survey. ACM Transactions on Information Systems. https://doi.org/10.1145/3777378 
+Ru, D., Qiu, L., Hu, X., Zhang, Y., Han, S., & Zhang, M. (2024). RAGChecker: A fine-grained framework for 
+diagnosing retrieval-augmented generation. Advances in Neural Information Processing Systems (NeurIPS). 
+Santhanam, K., Khattab, O., Saad-Falcon, J., Potts, C., & Zaharia, M. (2022). ColBERTv2: Effective and efficient 
+retrieval via lightweight late interaction. Proceedings of NAACL. 
+Sarthi, P., Abdullah, S., Tuli, A., Khanna, S., Goldie, A., & Manning, C. D. (2024). Raptor: Recursive abstractive 
+processing for tree-organized retrieval. International Conference on Learning Representations (ICLR). 
+Su, J., Zhou, J. P., Zhang, Z., Nakov, P., & Cardie, C. (2024). Towards more robust retrieval-augmented generation: 
+Evaluating RAG under adversarial poisoning attacks. arXiv. https://arxiv.org/abs/2412.16708 
+Sun, C., Sheng, Y., Padon, O., & Barrett, C. (2024). Clover: Closed-loop verifiable code generation. International 
+Symposium on AI Verification (SAIV), 134–155. 
+Wen, T., Wang, C., Yang, X., Tang, H., Xie, Y., Lyu, L., Dou, Z., & Wu, F. (2025). Defending against indirect prompt 
+injection by instruction detection. Findings of EMNLP, 19472–19487. 
+https://doi.org/10.18653/v1/2025.findings-emnlp.1060 
+Wu, H., Barrett, C., & Narodytska, N. (2024). Lemur: Integrating large language models in automated program 
+verification. International Conference on Learning Representations (ICLR). 
+Wu, S., Xiong, Y., Cui, Y., Zhang, W., & Wang, H. (2026). Retrieval-augmented generation for natural language 
+processing: A survey. Artificial Intelligence Review, 59(1), Article 192. https://doi.org/10.1007/s10462-025-
+11024-w 
+Yang, Z., Qi, P., Zhang, S., Bengio, Y., Cohen, W., Salakhutdinov, R., & Manning, C. D. (2018). HotpotQA: A dataset 
+for diverse, explainable multi-hop question answering. Proceedings of EMNLP, 2369–2380. 
+https://doi.org/10.18653/v1/D18-1259 
+Yao, S., et al. (2023). React: Synergizing reasoning and acting in language models. International Conference on 
+Learning Representations (ICLR). 
+Ye, F., Li, S., Zhang, Y., & Chen, L. (2024). R²AG: Incorporating retrieval information into retrieval augmented 
+generation. Findings of EMNLP, 11584–11596. 
+Zeng, S., Zhang, J., He, P., Ren, J., Zheng, T., Lu, H., Xu, H., Liu, H., Xing, Y., & Tang, J. (2024). Mitigating the 
+privacy issues in retrieval-augmented generation (RAG) via pure synthetic data. arXiv. 
+https://arxiv.org/abs/2406.14773 
+Zou, W., Geng, R., Wang, B., & Jia, J. (2024). Poisonedrag: Knowledge corruption attacks to retrieval-augmented 
+generation of large language models. arXiv. https://arxiv.org/abs/2402.07867 
+ 

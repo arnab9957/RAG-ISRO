@@ -1,0 +1,80 @@
+=== PAGE 1 ===
+Highlights
+Abstract
+1. Introduction
+=== PAGE 2 ===
+1. Formal constraint verification for generated technical claims. Source-document specifications are represented as
+2. Graph-Guided ColBERT (G-ColBERT). Token-level late interaction is augmented with knowledge-graph
+3. Zero-trust retrieval and response execution. A ZK-SNARK credential-membership mechanism, DACL-aware
+4. Large-scale evaluation across retrieval, grounding and security dimensions. IRSARGO is compared with Naive
+1.2 Research Objectives and Research Questions
+=== PAGE 3 ===
+2. Related Work
+2.1 RAG, Late Interaction, and Retrieval-Aware Generation
+2.2 Formal Threat Model
+2.3 Graph-Enhanced RAG and Multi-Hop Retrieval
+=== PAGE 4 ===
+2.4 Grounding, Claim Verification, and Formal Reasoning
+2.5 RAG Security, Prompt Injection, and Knowledge-Base Poisoning
+2.6 Authorization, Privacy, and Zero-Knowledge Membership
+=== PAGE 5 ===
+2.7 Recent Computing and Information-Science Context
+2.8 Research Gap and Novelty Positioning
+3. IRSARGO Architecture
+=== PAGE 6 ===
+4. Graph-Guided Late-Interaction Retrieval
+=== PAGE 7 ===
+4.1 Standard Late Interaction
+4.2 Graph-Guided Weighting
+5. Formal Constraint Verification of Generated Claims
+=== PAGE 8 ===
+5.1 Source Constraints
+5.2 Candidate Assertions
+5.3 SAT/UNSAT Decision
+=== PAGE 9 ===
+5.4 Constraint Extraction Coverage & Error Analysis
+6. Privacy-Preserving Authorization and Anti-Exfiltration
+6.1 ZK-SNARK Credential Membership
+=== PAGE 10 ===
+6.1.1 Measured ZK-SNARK Overhead
+6.2 DACL-Aware Retrieval
+6.3 Inbound and Outbound Sanitization
+7. Experimental Methodology
+7.1 Dataset, Corpus Architecture, and Evaluation Workloads
+=== PAGE 11 ===
+1. Main Frozen Held-Out Test Load (N_held-out = 10,000): Main benchmark tables have been evaluated using
+2. Aggregate Evaluation Load (N_total = 150,270): Separate evaluation has been reported for the aggregate
+7.2 Public Human-Annotated Benchmark Validation (N = 1,500)
+7.3 Experimental Configuration
+7.4 Baselines
+=== PAGE 12 ===
+7.5 Evaluation Metrics
+7.6 Adversarial Security Benchmark Suite
+8. Experimental Results and Analysis
+8.1 Overall System Performance
+=== PAGE 13 ===
+MRR@5 0.684 0.792 0.795 0.949
+HCVR 38.4% 24.8% 38.0% 0.0%
+SCLR 100.0% 90.0% 10.0% 1.2%
+8.2 Retrieval-Security Trade-off
+8.3 Operational Efficiency and Computational Cost
+RAG
+(MS)
+IRSARGO
+8.4. G-ColBERT Ablation
+=== PAGE 14 ===
+8.5 Hyperparameter Sensitivity Analysis
+93.5% 91.4% 88.6% +4.9% P@5
+8.6 Architectural Component Ablation Analysis
+=== PAGE 15 ===
+8.7 Robustness to Query Complexity
+8.8 Backbone Generalization
+9. Discussion
+9.1 Synthesis of Empirical Findings and Latency Trade-Off
+9.2 Theoretical Implications for Information Retrieval
+=== PAGE 16 ===
+9.3 Practical and Policy Implications
+9.4 Differentiation from Existing Paradigms
+=== PAGE 17 ===
+References
+=== PAGE 18 ===
